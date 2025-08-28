@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Academic Event API Tester</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 20px; }
+    h1 { font-size: 20px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    input, select, button { padding: 8px; font-size: 14px; }
+    input[type="text"] { width: 340px; max-width: 100%; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin: 10px 0; }
+    pre { background: #0b1021; color: #d6e2ff; padding: 12px; border-radius: 8px; overflow: auto; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Academic Event API Tester</h1>
+
+  <div class="card">
+    <div class="row">
+      <label for="api">API URL:</label>
+      <input id="api" type="text"
+        value="https://script.google.com/macros/s/AKfycbylHZsqHacr5G586VIgF6pBjxU_gxBaSJbd-nNo3sTEASxW3-mtwEwVNLBdGJ89ipqU/exec"
+        style="width:600px"/>
+      <button onclick="saveApi()">Use</button>
+    </div>
+    <small>Tip: this must be the URL that looks like <code>/macros/s/.../exec</code> (no <code>/a/</code>).</small>
+  </div>
+
+  <div class="card">
+    <h3>1) Health & Lists</h3>
+    <div class="row">
+      <button onclick="ping()">Ping</button>
+      <button onclick="listEvents()">List Events</button>
+      <button onclick="listApprovals()">List Approvals</button>
+      <button onclick="listTasks()">List Tasks</button>
+      <button onclick="listLive()">List Live</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>2) Create Approval</h3>
+    <div class="row">
+      <input id="ap_title" type="text" placeholder="Event Title" />
+      <input id="ap_date" type="date" />
+      <input id="ap_by" type="text" placeholder="Submitted By (email)" />
+      <input id="ap_notes" type="text" placeholder="Notes" />
+      <button onclick="createApproval()">Create</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>3) Create Task</h3>
+    <div class="row">
+      <input id="tk_title" type="text" placeholder="Task Title" />
+      <input id="tk_event" type="text" placeholder="Event (ID or Name)" />
+      <input id="tk_due" type="date" />
+      <input id="tk_assignees" type="text" placeholder="Assignees (comma separated)" />
+      <button onclick="createTask()">Create</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>4) Update Status</h3>
+    <div class="row">
+      <select id="up_table">
+        <option>EventApprovals</option>
+        <option>Tasks</option>
+        <option>TotalEventsLive</option>
+        <option>YearlyEventPlan</option>
+      </select>
+      <input id="up_id" type="text" placeholder="Row ID (e.g., AP1234)" />
+      <input id="up_status" type="text" placeholder="New Status (e.g., Approved)" />
+      <button onclick="updateStatus()">Update</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Output</h3>
+    <pre id="out">Ready.</pre>
+  </div>
+
+<script>
+let API = ''; // set from the input field on load
+
+// ---------- helpers ----------
+function saveApi() {
+  API = document.getElementById('api').value.trim();
+  log('API set to: ' + API);
+}
+function log(...args) {
+  const out = document.getElementById('out');
+  out.textContent = args.map(x => typeof x==='string'? x : JSON.stringify(x,null,2)).join('\n');
+}
+async function apiGet(params) {
+  const url = API + '?' + new URLSearchParams(params).toString();
+  const res = await fetch(url, { method: 'GET' });
+  const j = await res.json().catch(()=>({ok:false,error:'Invalid JSON'}));
+  if (!j.ok) throw new Error(j.error || 'API error');
+  return j.data;
+}
+async function apiPost(action, payload) {
+  // Use text/plain so it’s a simple request (no CORS preflight)
+  const res = await fetch(API + '?action=' + encodeURIComponent(action), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload || {})
+  });
+  const j = await res.json().catch(()=>({ok:false,error:'Invalid JSON'}));
+  if (!j.ok) throw new Error(j.error || 'API error');
+  return j.data;
+}
+
+// ---------- actions (these are the functions your buttons call) ----------
+async function ping(){ try{ log(await apiGet({action:'ping'})); }catch(e){ log(String(e)); } }
+async function listEvents(){ try{ log(await apiGet({action:'listEvents'})); }catch(e){ log(String(e)); } }
+async function listApprovals(){ try{ log(await apiGet({action:'listApprovals'})); }catch(e){ log(String(e)); } }
+async function listTasks(){ try{ log(await apiGet({action:'listTasks'})); }catch(e){ log(String(e)); } }
+async function listLive(){ try{ log(await apiGet({action:'listLive'})); }catch(e){ log(String(e)); } }
+
+async function createApproval(){ 
+  try{
+    const payload = {
+      title: document.getElementById('ap_title').value,
+      date: document.getElementById('ap_date').value,
+      by: document.getElementById('ap_by').value,
+      notes: document.getElementById('ap_notes').value,
+      status: 'Pending'
+    };
+    log(await apiPost('createApproval', payload));
+  }catch(e){ log(String(e)); }
+}
+async function createTask(){ 
+  try{
+    const assignees = document.getElementById('tk_assignees').value
+      .split(',').map(s=>s.trim()).filter(Boolean);
+    const payload = {
+      title: document.getElementById('tk_title').value,
+      event: document.getElementById('tk_event').value,
+      due: document.getElementById('tk_due').value,
+      assignees,
+      status: 'In Progress'
+    };
+    log(await apiPost('createtask', payload));
+  }catch(e){ log(String(e)); }
+}
+async function updateStatus(){
+  try{
+    const table = document.getElementById('up_table').value;
+    const idValue = document.getElementById('up_id').value;
+    const status = document.getElementById('up_status').value || 'Approved';
+    log(await apiPost('updatestatus', { table, idField:'ID', idValue, patch: { 'Status': status } }));
+  }catch(e){ log(String(e)); }
+}
+
+// ---------- initialize ----------
+document.addEventListener('DOMContentLoaded', () => {
+  // prime API from the input field at the top
+  saveApi();
+});
+</script>
+</body>
+</html>
