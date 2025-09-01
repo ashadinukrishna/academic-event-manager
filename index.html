@@ -90,13 +90,36 @@
     .spinner { border:4px solid rgba(0,0,0,.1); border-radius:50%; border-top:4px solid var(--primary); width:30px; height:30px; animation:spin 1s linear infinite; margin:20px auto; display:none; }
     @keyframes spin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
 
-    @media (max-width:768px) {
-      .header-content { flex-direction:column; gap:15px; }
-      .login-card { padding:1.5rem; }
-      .stats-container { grid-template-columns:1fr; }
-      th,td { padding:8px 10px; font-size:.9rem; }
-      .action-buttons { flex-direction:column; }
-      .btn { width:100%; justify-content:center; }
+    @media (max-width: 900px) {
+      .container { padding: 0 6px; }
+      .dashboard-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .stats-container { grid-template-columns: 1fr; }
+      .nav-tabs { flex-wrap: wrap; font-size: 0.98rem; }
+    }
+    @media (max-width: 600px) {
+      html, body { font-size: 15px; }
+      .container { padding: 0 2px; }
+      .header-content { flex-direction: column; gap: 10px; }
+      .login-card { padding: 1rem; }
+      .dashboard-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+      .stats-container { grid-template-columns: 1fr; gap: 10px; }
+      .stat-card { flex-direction: row; padding: 1rem; font-size: 0.98rem; }
+      .nav-tabs { flex-wrap: wrap; font-size: 0.95rem; }
+      .tab { padding: 8px 10px; font-size: 0.98rem; }
+      .form-container { padding: 1rem; }
+      .form-group label { font-size: 0.98rem; }
+      .form-control { font-size: 0.98rem; padding: 8px 10px; }
+      .btn { font-size: 0.98rem; padding: 8px 10px; }
+      .action-buttons { flex-direction: column; gap: 6px; }
+      th, td { padding: 6px 6px; font-size: 0.92rem; }
+      .modal { width: 98vw; min-width: unset; }
+    }
+    /* Responsive tables: horizontal scroll on small screens */
+    .table-container { overflow-x: auto; }
+    table { min-width: 600px; }
+    @media (max-width: 500px) {
+      table { min-width: 400px; }
+      .modal { width: 100vw; }
     }
 
     /* Modal */
@@ -432,6 +455,7 @@
     });
 
     // ---------------- Auth ----------------
+    // --- Persistent Login using localStorage ---
     async function onGoogleSignIn(response) {
       const idToken = response.credential;
       try {
@@ -449,6 +473,8 @@
 
     async function loginUser(name, email, role) {
       currentUser = { name, email, role };
+      // Save to localStorage
+      localStorage.setItem('aem_user', JSON.stringify(currentUser));
       loginSection.style.display = 'none';
       dashboard.style.display = 'block';
       document.getElementById('userName').textContent = name;
@@ -459,7 +485,30 @@
       await loadAllData();
       initializeCalendar();
     }
+    // On page load, check for saved user
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const res = await fetch(`${CONFIG.API_BASE_URL}?action=health`);
+        apiStatus.innerHTML = res.ok
+          ? '<span style="color: green;">✅ Connected to backend API successfully!</span>'
+          : '<span style="color: red;">❌ Failed to connect to backend API.</span>';
+      } catch {
+        apiStatus.innerHTML = '<span style="color: red;">❌ Failed to connect to backend API.</span>';
+      }
+      // Persistent login check
+      const saved = localStorage.getItem('aem_user');
+      if (saved) {
+        try {
+          const user = JSON.parse(saved);
+          if (user && user.name && user.email && user.role) {
+            await loginUser(user.name, user.email, user.role);
+          }
+        } catch {}
+      }
+    });
     logoutBtn.addEventListener('click', () => {
+      // Clear localStorage
+      localStorage.removeItem('aem_user');
       loginSection.style.display = 'flex';
       dashboard.style.display = 'none';
       if (window.google?.accounts?.id) window.google.accounts.id.disableAutoSelect();
